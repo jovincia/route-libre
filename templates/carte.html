@@ -33,11 +33,13 @@
     .nouveau { animation:pulse 1.2s ease-out 3; }
     @keyframes pulse { 0% { stroke-width:12; stroke-opacity:.9; } 100% { stroke-width:2; stroke-opacity:1; } }
     @media (max-width: 700px) { aside { display:none; } }
+    .ico { width:18px; height:18px; vertical-align:-3px; fill:none; stroke:currentColor;
+           stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   </style>
 </head>
 <body>
   <nav>
-    <span class="logo">🛣️ Route Libre</span>
+    <span class="logo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg> Route Libre</span>
     <a href="/">Signaler</a>
     <a href="/carte" class="actif">Carte en direct</a>
   </nav>
