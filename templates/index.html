@@ -44,11 +44,13 @@
             border-radius:50%; animation:tourne 1s linear infinite; }
     @keyframes tourne { to { transform:rotate(360deg); } }
     .info { font-size:14px; color:var(--doux); }
+    .ico { width:18px; height:18px; vertical-align:-3px; fill:none; stroke:currentColor;
+           stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   </style>
 </head>
 <body>
   <nav>
-    <span class="logo">🛣️ Route Libre</span>
+    <span class="logo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg> Route Libre</span>
     <a href="/" class="actif">Signaler</a>
     <a href="/carte">Carte en direct</a>
   </nav>
@@ -58,7 +60,7 @@
       <div class="etape"><span class="num" id="n1">1</span> Où est la route abîmée ?</div>
       <div id="map"></div>
       <div class="ligne">
-        <button class="secondaire" id="ici" type="button">📍 Ma position</button>
+        <button class="secondaire" id="ici" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg> Ma position</button>
       </div>
       <p class="info" id="lieu">Touchez la carte ou utilisez votre position.</p>
     </div>
@@ -66,7 +68,7 @@
     <div class="bloc">
       <div class="etape"><span class="num" id="n2">2</span> La photo</div>
       <label class="photo" id="zone">
-        <span id="zoneTexte">📷 Prendre ou choisir une photo</span>
+        <span id="zoneTexte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Prendre ou choisir une photo</span>
         <img id="apercu" alt="" hidden>
         <input type="file" id="fichier" accept="image/*">
       </label>
@@ -78,6 +80,13 @@
   </main>
 
   <script>
+    // Icônes au trait (style Lucide), dessinées en SVG
+    const ICO = {
+      check: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+      x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+      clock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      arrow: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'
+    };
     const map = L.map('map').setView([6.40, 2.38], 12);   // Cotonou / Calavi
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       { attribution: '© OpenStreetMap' }).addTo(map);
@@ -87,7 +96,7 @@
       point = latlng;
       if (marker) marker.setLatLng(point); else marker = L.marker(point).addTo(map);
       document.getElementById('n1').classList.add('ok');
-      document.getElementById('lieu').textContent = '✅ Lieu choisi';
+      document.getElementById('lieu').innerHTML = ICO.check + ' Lieu choisi';
       verifier();
     }
     map.on('click', e => placer(e.latlng));
@@ -145,7 +154,7 @@
       try {
         const r = await fetch('/signaler', { method: 'POST', body: data });
         const a = await r.json();
-        if (a.erreur) { out.innerHTML = '⏳ ' + a.erreur; btn.disabled = false; return; }
+        if (a.erreur) { out.innerHTML = ICO.clock + ' ' + a.erreur; btn.disabled = false; return; }
         if (!a.est_degradation) {
           out.innerHTML = `<b>Pas de dégradation détectée</b><p>${a.description}</p>`;
         } else {
@@ -154,10 +163,10 @@
             <div class="barre"><div style="width:${a.gravite * 20}%;background:${couleur(a.gravite)}"></div></div>
             <b>Gravité ${a.gravite}/5</b>
             <p>${a.description}</p>
-            <p>✅ Ajouté à la carte. <a href="/carte">Voir la carte en direct →</a></p>`;
+            <p>${ICO.check} Ajouté à la carte. <a href="/carte">Voir la carte en direct ${ICO.arrow}</a></p>`;
         }
       } catch (e) {
-        out.innerHTML = '❌ Erreur réseau, réessayez.';
+        out.innerHTML = ICO.x + ' Erreur réseau, réessayez.';
       }
       btn.disabled = false;
     };
