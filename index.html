@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Route Libre · Signaler</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --rouge:#d32f2f; --orange:#f57c00; --jaune:#f9a825; --vert:#2e7d32;
+            --fond:#f4f6f8; --carte:#fff; --texte:#1f2933; --doux:#6b7280; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--fond); color:var(--texte); }
+    nav { position:sticky; top:0; z-index:1000; display:flex; align-items:center; gap:8px;
+          padding:10px 16px; background:#111827; color:white; }
+    nav .logo { font-weight:700; font-size:17px; margin-right:auto; white-space:nowrap; }
+    nav a { color:white; text-decoration:none; padding:6px 10px; border-radius:10px; font-size:14px; white-space:nowrap;
+             border:2px solid #000; box-shadow:3px 3px 0 #000; }
+    nav a.actif { background:var(--rouge); }
+    main { max-width:560px; margin:0 auto; padding:16px; }
+    .bloc { background:var(--carte); border-radius:16px; padding:16px; margin-bottom:14px;
+            box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    .etape { display:flex; align-items:center; gap:10px; font-weight:600; margin-bottom:10px; }
+    .num { width:28px; height:28px; border-radius:50%; background:var(--rouge); color:white;
+           display:grid; place-items:center; font-size:14px; flex-shrink:0; }
+    .num.ok { background:var(--vert); }
+    #map { height:260px; border-radius:12px; }
+    .ligne { display:flex; gap:8px; margin-top:10px; }
+    button { border:2px solid #202124; box-shadow:3px 3px 0 #202124; border-radius:10px; padding:14px; font-size:16px; font-weight:600;
+                      cursor:pointer; width:100%; }
+    .secondaire { background:#e5e7eb; color:var(--texte); }
+    .principal { background:var(--rouge); color:white; }
+    .principal:disabled { background:#d1d5db; cursor:not-allowed; }
+    .photo { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+             border:2px dashed #cbd5e1; border-radius:12px; padding:20px; cursor:pointer; color:var(--doux); }
+    .photo img { max-width:100%; max-height:220px; border-radius:10px; }
+    input[type=file] { display:none; }
+    #resultat { display:none; }
+    .badge { display:inline-block; padding:4px 12px; border-radius:999px; color:white; font-weight:700; }
+    .barre { height:10px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin:10px 0; }
+    .barre div { height:100%; transition:width .6s; }
+    .chargement { display:flex; align-items:center; gap:10px; color:var(--doux); }
+    .rond { width:22px; height:22px; border:3px solid #e5e7eb; border-top-color:var(--rouge);
+            border-radius:50%; animation:tourne 1s linear infinite; }
+    @keyframes tourne { to { transform:rotate(360deg); } }
+    .info { font-size:14px; color:var(--doux); }
+    .ico { width:18px; height:18px; vertical-align:-3px; fill:none; stroke:currentColor;
+           stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="logo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg> Route Libre</span>
+    <a href="/" class="actif">Signaler</a>
+    <a href="/carte">Carte en direct</a>
+  </nav>
+
+  <main>
+    <div class="bloc">
+      <div class="etape"><span class="num" id="n1">1</span> Où est la route abîmée ?</div>
+      <div id="map"></div>
+      <div class="ligne">
+        <button class="secondaire" id="ici" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg> Ma position</button>
+      </div>
+      <p class="info" id="lieu">Touchez la carte ou utilisez votre position.</p>
+    </div>
+
+    <div class="bloc">
+      <div class="etape"><span class="num" id="n2">2</span> La photo</div>
+      <label class="photo" id="zone">
+        <span id="zoneTexte"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> Prendre ou choisir une photo</span>
+        <img id="apercu" alt="" hidden>
+        <input type="file" id="fichier" accept="image/*">
+      </label>
+    </div>
+
+    <button class="principal" id="envoyer" disabled>Envoyer le signalement</button>
+
+    <div class="bloc" id="resultat" style="margin-top:14px"></div>
+  </main>
+
+  <script>
+    // Icônes au trait (style Lucide), dessinées en SVG
+    const ICO = {
+      check: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+      x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+      clock: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      arrow: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'
+    };
+    const map = L.map('map').setView([6.40, 2.38], 12);   // Cotonou / Calavi
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { attribution: '© OpenStreetMap' }).addTo(map);
+    let point = null, marker = null, photo = null;
+
+    function placer(latlng) {
+      point = latlng;
+      if (marker) marker.setLatLng(point); else marker = L.marker(point).addTo(map);
+      document.getElementById('n1').classList.add('ok');
+      document.getElementById('lieu').innerHTML = ICO.check + ' Lieu choisi';
+      verifier();
+    }
+    map.on('click', e => placer(e.latlng));
+
+    document.getElementById('ici').onclick = () => {
+      if (!navigator.geolocation) return;
+      document.getElementById('lieu').textContent = 'Recherche de votre position…';
+      navigator.geolocation.getCurrentPosition(
+        p => { const ll = L.latLng(p.coords.latitude, p.coords.longitude);
+               map.setView(ll, 16); placer(ll); },
+        () => { document.getElementById('lieu').textContent = 'Position refusée : touchez la carte.'; });
+    };
+
+    document.getElementById('fichier').onchange = e => {
+      photo = e.target.files[0];
+      if (!photo) return;
+      const img = document.getElementById('apercu');
+      img.src = URL.createObjectURL(photo); img.hidden = false;
+      document.getElementById('zoneTexte').textContent = 'Changer de photo';
+      document.getElementById('n2').classList.add('ok');
+      verifier();
+    };
+
+    // Réduit la photo à 1024 px max avant l'envoi : plus rapide, moins de données mobiles
+    function reduire(fichier, max = 1024) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * k);
+          c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(b => resolve(b || fichier), 'image/jpeg', 0.8);
+        };
+        img.onerror = () => resolve(fichier);   // format non lisible : on envoie l'original
+        img.src = URL.createObjectURL(fichier);
+      });
+    }
+
+    function verifier() { document.getElementById('envoyer').disabled = !(point && photo); }
+
+    const couleur = g => g >= 4 ? 'var(--rouge)' : g >= 3 ? 'var(--orange)' : 'var(--jaune)';
+
+    document.getElementById('envoyer').onclick = async () => {
+      const out = document.getElementById('resultat');
+      const btn = document.getElementById('envoyer');
+      out.style.display = 'block';
+      out.innerHTML = '<div class="chargement"><div class="rond"></div> Gemini analyse la photo…</div>';
+      btn.disabled = true;
+      const data = new FormData();
+      data.append('photo', await reduire(photo), 'photo.jpg');
+      data.append('lat', point.lat);
+      data.append('lng', point.lng);
+      try {
+        const r = await fetch('/signaler', { method: 'POST', body: data });
+        const a = await r.json();
+        if (a.erreur) { out.innerHTML = ICO.clock + ' ' + a.erreur; btn.disabled = false; return; }
+        if (!a.est_degradation) {
+          out.innerHTML = `<b>Pas de dégradation détectée</b><p>${a.description}</p>`;
+        } else {
+          out.innerHTML = `
+            <span class="badge" style="background:${couleur(a.gravite)}">${a.type}</span>
+            <div class="barre"><div style="width:${a.gravite * 20}%;background:${couleur(a.gravite)}"></div></div>
+            <b>Gravité ${a.gravite}/5</b>
+            <p>${a.description}</p>
+            <p>${ICO.check} Ajouté à la carte. <a href="/carte">Voir la carte en direct ${ICO.arrow}</a></p>`;
+        }
+      } catch (e) {
+        out.innerHTML = ICO.x + ' Erreur réseau, réessayez.';
+      }
+      btn.disabled = false;
+    };
+  </script>
+</body>
+</html>
